@@ -1,50 +1,73 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { Suspense } from "react";
+import { CommandLauncher } from "./components/CommandLauncher";
+import { HomeDashboard } from "./components/HomeDashboard";
+import { Sidebar } from "./components/Sidebar";
+import { ToolPlaceholder } from "./components/ToolPlaceholder";
+import { TopBar } from "./components/TopBar";
+import { useCommandPalette } from "./hooks/useCommandPalette";
+import { useNavigation } from "./hooks/useNavigation";
+import { getToolById } from "./lib/tool-registry";
+import { TOOL_VIEWS } from "./lib/tool-views";
+
+function ViewLoadingFallback() {
+  return (
+    <div className="flex h-64 items-center justify-center">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
+    </div>
+  );
+}
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const { route, isSidebarOpen, navigate, toggleSidebar, closeSidebar } =
+    useNavigation("home");
+  const launcher = useCommandPalette();
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const activeTool = route === "home" ? undefined : getToolById(route);
+  const ActiveToolView = activeTool ? TOOL_VIEWS[activeTool.id] : undefined;
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="anvil-backdrop flex h-screen w-screen overflow-hidden text-zinc-100">
+      <Sidebar
+        activeRoute={route}
+        isOpen={isSidebarOpen}
+        onNavigate={navigate}
+        onOpenLauncher={launcher.open}
+        onClose={closeSidebar}
+      />
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          activeRoute={route}
+          onNavigate={navigate}
+          onOpenSidebar={toggleSidebar}
+          onOpenLauncher={launcher.open}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          {route === "home" || !activeTool ? (
+            <HomeDashboard
+              onNavigate={navigate}
+              onOpenLauncher={launcher.open}
+            />
+          ) : ActiveToolView ? (
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <ActiveToolView />
+            </Suspense>
+          ) : (
+            <ToolPlaceholder
+              tool={activeTool}
+              onOpenResizer={() => navigate("image-resizer")}
+            />
+          )}
+        </main>
+      </div>
+
+      <CommandLauncher
+        isOpen={launcher.isOpen}
+        onClose={launcher.close}
+        onSelect={navigate}
+      />
+    </div>
   );
 }
 
