@@ -8,4 +8,7 @@ export const TOOL_VIEWS: Partial<
   Record<string, LazyExoticComponent<ComponentType>>
 > = {
   "image-resizer": lazy(() => import("../features/image-resizer/ImageResizerPage")),
+  "image-compressor": lazy(
+    () => import("../features/image-compressor/ImageCompressorPage"),
+  ),
 };

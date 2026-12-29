@@ -48,7 +48,7 @@ export const TOOL_REGISTRY: readonly ToolDefinition[] = [
     shortLabel: "Compressor",
     description: "Reduce image file sizes without leaving your machine.",
     category: "image-studio",
-    status: "planned",
+    status: "ready",
     icon: "compress",
     backendCommand: "compress_image",
     keywords: ["compress", "optimize", "shrink", "size", "image", "quality"],
