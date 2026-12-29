@@ -119,16 +119,11 @@ export function HomeDashboard({ onNavigate, onOpenLauncher }: HomeDashboardProps
                           <span className="truncate text-[13.5px] font-medium text-zinc-100">
                             {tool.name}
                           </span>
-                          <span
-                            className={cn(
-                              "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                              tool.status === "ready"
-                                ? "border-emerald-400/20 bg-emerald-400/[0.08] text-emerald-300"
-                                : "border-white/[0.07] bg-white/[0.025] text-zinc-500",
-                            )}
-                          >
-                            {tool.status === "ready" ? "Ready" : "Planned"}
-                          </span>
+                          {tool.status === "planned" && (
+                            <span className="shrink-0 rounded-full border border-white/[0.07] bg-white/[0.025] px-2 py-0.5 text-[10px] font-medium text-zinc-500">
+                              Planned
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-[12.5px] text-zinc-500">
                           {tool.description}

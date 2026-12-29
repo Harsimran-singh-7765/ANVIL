@@ -174,16 +174,11 @@ export function CommandLauncher({
                 </span>
 
                 <span className="ml-3 flex shrink-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px]",
-                      tool.status === "ready"
-                        ? "border-white/[0.14] bg-white/[0.07] text-zinc-200"
-                        : "border-white/[0.06] bg-white/[0.02] text-zinc-500",
-                    )}
-                  >
-                    {tool.status === "ready" ? "Ready" : "Planned"}
-                  </span>
+                  {tool.status === "planned" && (
+                    <span className="rounded-full border border-white/[0.06] bg-white/[0.02] px-2 py-0.5 text-[10px] text-zinc-500">
+                      Planned
+                    </span>
+                  )}
                 </span>
               </button>
             );
