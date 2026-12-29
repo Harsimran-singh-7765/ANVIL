@@ -70,7 +70,7 @@ export const TOOL_REGISTRY: readonly ToolDefinition[] = [
     shortLabel: "Merge",
     description: "Combine multiple PDF files into a single ordered document.",
     category: "pdf-studio",
-    status: "planned",
+    status: "ready",
     icon: "pdf-merge",
     backendCommand: "merge_pdfs",
     keywords: ["pdf", "merge", "combine", "join", "pages"],
