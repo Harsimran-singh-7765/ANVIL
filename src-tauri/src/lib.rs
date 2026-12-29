@@ -5,6 +5,8 @@ use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::collections::BTreeMap;
+use lopdf::{Document, Object, ObjectId};
 
 const MAX_DIMENSION: u32 = 16_384;
 const TEMP_SUBDIR: &str = "anvil";
@@ -41,6 +43,21 @@ struct CompressResult {
     processing_time_ms: u64,
     format: String,
 }
+
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MergePdfResult {
+    output_path: String,
+    output_size_bytes: u64,
+    page_count: usize,
+    file_count: usize,
+    processing_time_ms: u64,
+}
+
+
+
+//----------------------
 fn normalized_extension(path: &Path) -> Option<String> {
     path.extension()
         .and_then(|ext| ext.to_str())
@@ -303,6 +320,217 @@ async fn compress_image(
     .await
     .map_err(|e| format!("Image compression task failed: {}", e))?
 }
+
+
+#[tauri::command]
+async fn merge_pdfs(
+    input_paths: Vec<String>,
+    previous_temp_path: Option<String>,
+) -> Result<MergePdfResult, String> {
+
+    
+    if input_paths.len() < 2 {
+        return Err("Please select at least two PDF files.".to_string());
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+
+        let started_at = Instant::now();
+
+        let mut max_id = 1;
+        let mut documents_pages: BTreeMap<ObjectId, Object> = BTreeMap::new();
+        let mut documents_objects: BTreeMap<ObjectId, Object> = BTreeMap::new();
+
+        let mut page_count = 0usize;
+
+        
+        for path in &input_paths {
+
+            let mut doc = Document::load(path)
+                .map_err(|e| format!("Failed to load PDF {}: {}", path, e))?;
+
+            
+            doc.renumber_objects_with(max_id);
+            max_id = doc.max_id + 1;
+
+            let pages = doc.get_pages();
+
+            page_count += pages.len();
+
+            for (_, object_id) in pages {
+                let page_object = doc
+                    .get_object(object_id)
+                    .map_err(|e| format!("Failed to read PDF page: {}", e))?
+                    .to_owned();
+
+                documents_pages.insert(object_id, page_object);
+            }
+
+            documents_objects.extend(doc.objects);
+        }
+
+       
+        let mut document = Document::with_version("1.5");
+
+        let mut catalog_object: Option<(ObjectId, Object)> = None;
+        let mut pages_object: Option<(ObjectId, Object)> = None;
+
+     
+        for (object_id, object) in documents_objects {
+
+            match object.type_name().unwrap_or(b"") {
+
+                b"Catalog" => {
+                    let id = catalog_object
+                        .as_ref()
+                        .map(|(id, _)| *id)
+                        .unwrap_or(object_id);
+
+                    catalog_object = Some((id, object));
+                }
+
+                b"Pages" => {
+                    if let Ok(dictionary) = object.as_dict() {
+
+                        let mut dictionary = dictionary.clone();
+
+                        if let Some((_, old_object)) = &pages_object {
+                            if let Ok(old_dictionary) = old_object.as_dict() {
+                                dictionary.extend(old_dictionary);
+                            }
+                        }
+
+                        let id = pages_object
+                            .as_ref()
+                            .map(|(id, _)| *id)
+                            .unwrap_or(object_id);
+
+                        pages_object = Some((
+                            id,
+                            Object::Dictionary(dictionary),
+                        ));
+                    }
+                }
+
+                b"Page" => {}
+
+                b"Outlines" => {}
+
+                b"Outline" => {}
+
+                _ => {
+                    document.objects.insert(object_id, object);
+                }
+            }
+        }
+
+      
+        let (catalog_id, catalog_object) = catalog_object
+            .ok_or_else(|| "PDF catalog not found.".to_string())?;
+
+        let (pages_id, pages_object) = pages_object
+            .ok_or_else(|| "PDF pages tree not found.".to_string())?;
+
+      
+        for (object_id, object) in &documents_pages {
+
+            let mut dictionary = object
+                .as_dict()
+                .map_err(|e| format!("Invalid PDF page: {}", e))?
+                .clone();
+
+            dictionary.set("Parent", pages_id);
+
+            document.objects.insert(
+                *object_id,
+                Object::Dictionary(dictionary),
+            );
+        }
+
+        
+        let mut pages_dictionary = pages_object
+            .as_dict()
+            .map_err(|e| format!("Invalid PDF pages tree: {}", e))?
+            .clone();
+
+        pages_dictionary.set("Count", page_count as u32);
+
+        let kids = documents_pages
+            .keys()
+            .map(|id| Object::Reference(*id))
+            .collect::<Vec<_>>();
+
+        pages_dictionary.set("Kids", kids);
+
+        document.objects.insert(
+            pages_id,
+            Object::Dictionary(pages_dictionary),
+        );
+
+        let mut catalog_dictionary = catalog_object
+            .as_dict()
+            .map_err(|e| format!("Invalid PDF catalog: {}", e))?
+            .clone();
+
+        catalog_dictionary.set("Pages", pages_id);
+
+        catalog_dictionary.remove(b"Outlines");
+
+        document.objects.insert(
+            catalog_id,
+            Object::Dictionary(catalog_dictionary),
+        );
+
+        document.trailer.set("Root", catalog_id);
+
+        document.max_id = document.objects.len() as u32;
+        document.renumber_objects();
+
+        let dir = temp_output_dir()?;
+
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+
+        let output_path = dir.join(format!("merged-{}.pdf", stamp));
+
+        document
+            .save(&output_path)
+            .map_err(|e| format!("Failed to save merged PDF: {}", e))?;
+
+        if let Some(prev) = previous_temp_path {
+            remove_if_inside_temp(&prev);
+        }
+
+        let output_size_bytes = fs::metadata(&output_path)
+            .map_err(|e| format!("Failed to read output file size: {}", e))?
+            .len();
+
+        let processing_time_ms = started_at.elapsed().as_millis() as u64;
+
+        
+        Ok(MergePdfResult {
+            output_path: output_path.to_string_lossy().into_owned(),
+            output_size_bytes,
+            page_count,
+            file_count: input_paths.len(),
+            processing_time_ms,
+        })
+
+    })
+    .await
+    .map_err(|e| format!("PDF merge task failed: {}", e))?
+}
+
+
+
+
+
+
+
+
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -314,6 +542,7 @@ pub fn run() {
             export_resized_image,
             cleanup_temp_image,
             compress_image,
+            merge_pdfs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
