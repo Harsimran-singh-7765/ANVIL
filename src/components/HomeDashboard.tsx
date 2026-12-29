@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { cn } from "../lib/format";
+import { cn, LAUNCHER_SHORTCUT_LABEL } from "../lib/format";
 import {
   TOOL_CATEGORIES,
   TOOL_REGISTRY,
   getToolsByCategory,
 } from "../lib/tool-registry";
 import type { AppRoute, ToolCategoryId } from "../types/tool";
-import { ArrowRightIcon, ChevronRightIcon, SearchIcon, ToolIcon } from "./Icons";
+import { ChevronRightIcon, SearchIcon, ToolIcon } from "./Icons";
 
 interface HomeDashboardProps {
   onNavigate: (route: AppRoute) => void;
@@ -26,27 +26,13 @@ export function HomeDashboard({ onNavigate, onOpenLauncher }: HomeDashboardProps
   return (
     <div className="animate-fade-in mx-auto w-full max-w-4xl px-5 py-10 sm:px-8 sm:py-12">
       {/* Header */}
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-            Local Utility Suite
-          </p>
-          <h1 className="mt-2 text-2xl font-medium tracking-[-0.025em] text-white sm:text-[28px]">
-            Workspace
-          </h1>
-          <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-zinc-400">
-            Offline-first desktop utilities designed to run locally through native commands.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate("image-resizer")}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-[13px] font-medium text-zinc-950 transition-all hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-        >
-          <span>Open Image Resizer</span>
-          <ArrowRightIcon className="h-3.5 w-3.5" />
-        </button>
+      <div>
+        <h1 className="text-2xl font-medium tracking-[-0.025em] text-white sm:text-[28px]">
+          Workspace
+        </h1>
+        <p className="mt-1.5 text-[13.5px] text-zinc-400">
+          Choose a utility or search with <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-zinc-300">{LAUNCHER_SHORTCUT_LABEL}</kbd>.
+        </p>
       </div>
 
       {/* Embedded glassy launcher bar */}
@@ -59,8 +45,8 @@ export function HomeDashboard({ onNavigate, onOpenLauncher }: HomeDashboardProps
           <SearchIcon className="h-4 w-4 text-zinc-500" />
           <span>Jump to any tool or category…</span>
         </span>
-        <kbd className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-500">
-          ⌘K
+        <kbd className="shrink-0 whitespace-nowrap rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-500">
+          {LAUNCHER_SHORTCUT_LABEL}
         </kbd>
       </button>
 
@@ -150,10 +136,7 @@ export function HomeDashboard({ onNavigate, onOpenLauncher }: HomeDashboardProps
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-3">
-                      <code className="hidden rounded border border-white/[0.06] bg-white/[0.025] px-2 py-0.5 font-mono text-[10.5px] text-zinc-500 md:inline">
-                        {tool.backendCommand}
-                      </code>
+                    <div className="flex shrink-0 items-center">
                       <ChevronRightIcon className="h-4 w-4 text-zinc-600 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-300" />
                     </div>
                   </button>
@@ -163,14 +146,6 @@ export function HomeDashboard({ onNavigate, onOpenLauncher }: HomeDashboardProps
           );
         })}
       </div>
-
-      {/* Quiet local-first summary */}
-      <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-5 text-[12px] text-zinc-500">
-        <span>Zero network requests · No accounts · Files stay on device</span>
-        <span className="font-mono text-[11px] text-zinc-600">
-          src/lib/tool-registry.ts
-        </span>
-      </footer>
     </div>
   );
 }

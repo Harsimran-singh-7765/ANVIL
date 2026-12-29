@@ -1,6 +1,5 @@
-import { cn } from "../lib/format";
+import { cn, LAUNCHER_SHORTCUT_LABEL } from "../lib/format";
 import { TOOL_CATEGORIES, getToolsByCategory } from "../lib/tool-registry";
-import { isTauriRuntime } from "../lib/tauri-bridge";
 import type { AppRoute } from "../types/tool";
 import { AnvilMark, CloseIcon, HomeIcon, SearchIcon, ToolIcon } from "./Icons";
 
@@ -19,10 +18,8 @@ export function Sidebar({
   onOpenLauncher,
   onClose,
 }: SidebarProps) {
-  const isNative = isTauriRuntime();
-
   const content = (
-    <aside className="glass-sidebar flex h-full w-60 shrink-0 flex-col justify-between select-none">
+    <aside className="glass-sidebar flex h-full w-60 shrink-0 flex-col select-none">
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Branding */}
         <div className="flex h-14 items-center justify-between px-4">
@@ -60,8 +57,8 @@ export function Sidebar({
               <SearchIcon className="h-3.5 w-3.5 text-zinc-500 transition-colors group-hover:text-zinc-300" />
               <span>Search tools…</span>
             </span>
-            <kbd className="rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-              ⌘K
+            <kbd className="shrink-0 whitespace-nowrap rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+              {LAUNCHER_SHORTCUT_LABEL}
             </kbd>
           </button>
         </div>
@@ -137,19 +134,6 @@ export function Sidebar({
             );
           })}
         </nav>
-      </div>
-
-      {/* Offline status footer */}
-      <div className="border-t border-white/[0.06] px-4 py-3">
-        <div className="flex items-center justify-between text-[11px] text-zinc-500">
-          <span className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
-            <span>Offline · Local</span>
-          </span>
-          <span className="font-mono text-[10px] text-zinc-600">
-            {isNative ? "Tauri" : "Preview"}
-          </span>
-        </div>
       </div>
     </aside>
   );
