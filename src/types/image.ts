@@ -1,14 +1,25 @@
 export type ImageFormat = "original" | "png" | "jpeg" | "webp";
 
 export interface ImageAsset {
-  /** Local object URL strictly for browser preview (never uploaded or mutated in JS). */
+  /** Display URL for UI preview (`convertFileSrc` in Tauri, object URL in browser fallback). */
   previewUrl: string;
+  /** Real absolute filesystem path used by Rust commands (only available in Tauri runtime). */
+  sourcePath?: string;
   name: string;
   sizeBytes: number;
   mimeType: string;
   width: number;
   height: number;
   lastModified: number;
+}
+
+export interface NativeImageMetadata {
+  path: string;
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  width: number;
+  height: number;
 }
 
 export interface ResizeOptions {
@@ -20,17 +31,18 @@ export interface ResizeOptions {
 }
 
 export interface ResizeResult {
-  /** Preview URL returned by backend (in mock mode, reuses original URL without JS resizing). */
+  /** Preview URL of the actual resized image written by Rust. */
   previewUrl: string;
+  /** Temporary output file path on disk (used when exporting). */
+  outputPath: string;
   originalWidth: number;
   originalHeight: number;
   targetWidth: number;
   targetHeight: number;
   outputFormat: ImageFormat;
-  /** Estimated output size returned by mock or actual byte count from Rust backend. */
+  /** Actual saved byte count returned by Rust. */
   outputSizeBytes: number;
   processingTimeMs: number;
-  /** Explicitly indicates whether the result came from the temporary mock layer or Rust. */
   mode: "mock" | "native";
   suggestedFileName: string;
 }
@@ -38,11 +50,10 @@ export interface ResizeResult {
 export type ProcessingStatus = "idle" | "processing" | "done" | "error";
 
 export interface ResizeBackendPayload {
-  sourceName: string;
-  sourcePath?: string;
+  inputPath: string;
   width: number;
   height: number;
-  maintainAspectRatio: boolean;
   outputFormat: ImageFormat;
   quality: number;
+  previousTempPath?: string;
 }

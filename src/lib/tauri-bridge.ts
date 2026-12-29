@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /**
  * Detects whether the frontend is executing inside the Tauri desktop WebView.
@@ -9,6 +9,14 @@ export function isTauriRuntime(): boolean {
     typeof window !== "undefined" &&
     ("__TAURI_INTERNALS__" in window || "__TAURI__" in window)
   );
+}
+
+/**
+ * Converts an absolute local file path into a WebView-readable preview URL
+ * using Tauri's local `asset:` protocol (no base64 encoding, no network).
+ */
+export function toPreviewUrl(filePath: string): string {
+  return convertFileSrc(filePath);
 }
 
 /**
