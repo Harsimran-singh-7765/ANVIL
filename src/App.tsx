@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { CommandLauncher } from "./components/CommandLauncher";
 import { HomeDashboard } from "./components/HomeDashboard";
 import { Sidebar } from "./components/Sidebar";
@@ -21,6 +21,24 @@ function App() {
   const { route, isSidebarOpen, navigate, toggleSidebar, closeSidebar } =
     useNavigation("home");
   const launcher = useCommandPalette();
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || launcher.isOpen) {
+        return;
+      }
+      if (isSidebarOpen) {
+        closeSidebar();
+        return;
+      }
+      if (route !== "home") {
+        navigate("home");
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [launcher.isOpen, isSidebarOpen, route, closeSidebar, navigate]);
 
   const activeTool = route === "home" ? undefined : getToolById(route);
   const ActiveToolView = activeTool ? TOOL_VIEWS[activeTool.id] : undefined;
@@ -56,7 +74,7 @@ function App() {
           ) : (
             <ToolPlaceholder
               tool={activeTool}
-              onOpenResizer={() => navigate("image-resizer")}
+              onBack={() => navigate("home")}
             />
           )}
         </main>

@@ -1,13 +1,13 @@
 import { getCategoryById } from "../lib/tool-registry";
 import type { ToolDefinition } from "../types/tool";
-import { ArrowRightIcon, TerminalIcon, ToolIcon } from "./Icons";
+import { TerminalIcon, ToolIcon } from "./Icons";
 
 interface ToolPlaceholderProps {
   tool: ToolDefinition;
-  onOpenResizer: () => void;
+  onBack: () => void;
 }
 
-export function ToolPlaceholder({ tool, onOpenResizer }: ToolPlaceholderProps) {
+export function ToolPlaceholder({ tool, onBack }: ToolPlaceholderProps) {
   const category = getCategoryById(tool.category);
 
   return (
@@ -57,11 +57,13 @@ export function ToolPlaceholder({ tool, onOpenResizer }: ToolPlaceholderProps) {
         <div className="mt-8 flex items-center gap-3">
           <button
             type="button"
-            onClick={onOpenResizer}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-4 text-[13px] font-medium text-zinc-950 transition-colors hover:bg-zinc-200"
+            onClick={onBack}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/[0.1] bg-white/[0.06] px-4 text-[13px] font-medium text-zinc-100 transition-colors hover:bg-white/[0.1]"
           >
-            <span>Try Image Resizer</span>
-            <ArrowRightIcon className="h-3.5 w-3.5" />
+            <span>← Back to Workspace</span>
+            <kbd className="rounded border border-white/[0.1] bg-black/25 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+              ESC
+            </kbd>
           </button>
         </div>
       </div>
