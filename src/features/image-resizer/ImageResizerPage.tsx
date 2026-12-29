@@ -12,13 +12,16 @@ export default function ImageResizerPage() {
     result,
     error,
     isExporting,
+    isNativeDragging,
     exportFeedback,
+    selectAndLoadImage,
     loadFile,
     setWidth,
     setHeight,
     applyScalePreset,
     toggleAspectRatio,
     setOutputFormat,
+    setQuality,
     resetDimensions,
     clearImage,
     runResize,
@@ -63,7 +66,12 @@ export default function ImageResizerPage() {
       {/* Workspace states */}
       {!asset ? (
         <div className="py-4 sm:py-8">
-          <DropZone onFileSelected={loadFile} error={error} />
+          <DropZone
+            onFileSelected={loadFile}
+            onNativeBrowse={selectAndLoadImage}
+            isExternalDragging={isNativeDragging}
+            error={error}
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_1fr]">
@@ -76,6 +84,7 @@ export default function ImageResizerPage() {
             onToggleAspectRatio={toggleAspectRatio}
             onApplyPreset={applyScalePreset}
             onFormatChange={setOutputFormat}
+            onQualityChange={setQuality}
             onReset={resetDimensions}
             onResize={runResize}
           />

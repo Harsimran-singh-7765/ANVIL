@@ -1,130 +1,142 @@
-import { buildOutputFileName } from "../../../lib/format";
-import { invokeBackend } from "../../../lib/tauri-bridge";
+import { buildOutputFileName, formatBytes } from "../../../lib/format";
+import {
+  invokeBackend,
+  isTauriRuntime,
+  toPreviewUrl,
+} from "../../../lib/tauri-bridge";
 import type {
   ImageAsset,
-  ResizeBackendPayload,
+  ImageFormat,
   ResizeOptions,
   ResizeResult,
 } from "../../../types/image";
+import { selectExportDestination } from "./fileService";
 
-/**
- * Toggle this flag once the Rust `resize_image` command is registered in `src-tauri`.
- * Keeping it isolated here prevents any backend changes from leaking into UI components.
- */
-const USE_NATIVE_BACKEND = false;
-
-const RESIZE_COMMAND = "resize_image";
-const EXPORT_COMMAND = "export_resized_image";
-
-function buildPayload(asset: ImageAsset, options: ResizeOptions): ResizeBackendPayload {
-  return {
-    sourceName: asset.name,
-    width: options.width,
-    height: options.height,
-    maintainAspectRatio: options.maintainAspectRatio,
-    outputFormat: options.outputFormat,
-    quality: options.quality,
-  };
+interface NativeResizeResponse {
+  outputPath: string;
+  width: number;
+  height: number;
+  outputSizeBytes: number;
+  processingTimeMs: number;
+  format: string;
 }
 
-/**
- * Native Tauri IPC path (ready for future Rust integration).
- * Expected Rust signature:
- *   #[tauri::command]
- *   async fn resize_image(payload: ResizeBackendPayload) -> Result<ResizeResult, String>
- */
-async function resizeImageNative(payload: ResizeBackendPayload): Promise<ResizeResult> {
-  return invokeBackend<Record<string, unknown>, ResizeResult>(RESIZE_COMMAND, {
-    payload,
-  });
+export interface ExportFeedback {
+  mode: "native";
+  message: string;
+  cancelled?: boolean;
 }
 
-/**
- * Temporary mock path used until the Rust backend is connected.
- * IMPORTANT: Performs zero JavaScript image processing or canvas resizing.
- * Returns the original object URL plus estimated metadata to validate the UI flow.
- */
-async function resizeImageMock(
-  asset: ImageAsset,
-  options: ResizeOptions,
-): Promise<ResizeResult> {
-  const startedAt = performance.now();
+function formatToExtension(format: string, fallbackName: string): string {
+  if (format === "jpeg" || format === "jpg") return "jpg";
+  if (format === "png") return "png";
+  if (format === "webp") return "webp";
+  const ext = fallbackName.split(".").pop()?.toLowerCase();
+  return ext === "jpeg" ? "jpg" : ext || "png";
+}
 
-  await new Promise((resolve) => {
-    window.setTimeout(resolve, 420);
-  });
-
-  const pixelRatio =
-    (options.width * options.height) / Math.max(1, asset.width * asset.height);
-  const formatFactor =
-    options.outputFormat === "webp"
-      ? 0.72
-      : options.outputFormat === "jpeg"
-        ? 0.82
-        : 1;
-  const estimatedSizeBytes = Math.max(
-    1024,
-    Math.round(asset.sizeBytes * Math.max(0.12, pixelRatio) * formatFactor),
-  );
-
-  return {
-    previewUrl: asset.previewUrl,
-    originalWidth: asset.width,
-    originalHeight: asset.height,
-    targetWidth: options.width,
-    targetHeight: options.height,
-    outputFormat: options.outputFormat,
-    outputSizeBytes: estimatedSizeBytes,
-    processingTimeMs: Math.round(performance.now() - startedAt),
-    mode: "mock",
-    suggestedFileName: buildOutputFileName(
-      asset.name,
-      options.width,
-      options.height,
-      options.outputFormat,
-    ),
-  };
+function toImageFormat(format: string): ImageFormat {
+  if (format === "png" || format === "jpeg" || format === "webp") {
+    return format;
+  }
+  return "original";
 }
 
 export async function requestImageResize(
   asset: ImageAsset,
   options: ResizeOptions,
+  sourcePath: string | null,
+  previousTempPath?: string | null,
 ): Promise<ResizeResult> {
-  const payload = buildPayload(asset, options);
-
-  if (USE_NATIVE_BACKEND) {
-    return resizeImageNative(payload);
+  if (!isTauriRuntime()) {
+    throw new Error(
+      "Native image resizing requires running ANVIL as a desktop app (`pnpm tauri dev`).",
+    );
   }
 
-  return resizeImageMock(asset, options);
-}
-
-export interface ExportFeedback {
-  mode: "mock" | "native";
-  message: string;
-}
-
-/**
- * Export boundary. When connected to Rust, this delegates native save-dialog
- * writing to `export_resized_image` without encoding images in JS.
- */
-export async function requestImageExport(result: ResizeResult): Promise<ExportFeedback> {
-  if (USE_NATIVE_BACKEND) {
-    await invokeBackend<Record<string, unknown>, void>(EXPORT_COMMAND, {
-      suggestedFileName: result.suggestedFileName,
-    });
-    return {
-      mode: "native",
-      message: `Saved ${result.suggestedFileName} locally.`,
-    };
+  if (!sourcePath) {
+    throw new Error(
+      "Missing local file path for this image. Please select or drop the image again.",
+    );
   }
 
-  await new Promise((resolve) => {
-    window.setTimeout(resolve, 220);
+  const response = await invokeBackend<
+    Record<string, unknown>,
+    NativeResizeResponse
+  >("resize_image", {
+    inputPath: sourcePath,
+    width: options.width,
+    height: options.height,
+    outputFormat: options.outputFormat,
+    quality: options.quality,
+    previousTempPath: previousTempPath ?? undefined,
   });
 
+  const normalizedFormat = toImageFormat(response.format);
+  const suggestedFileName = buildOutputFileName(
+    asset.name,
+    response.width,
+    response.height,
+    normalizedFormat === "jpeg" ? "jpg" : normalizedFormat,
+  );
+
   return {
-    mode: "mock",
-    message: `Mock export queued for "${result.suggestedFileName}". Connect "${EXPORT_COMMAND}" in Rust to write resized files.`,
+    previewUrl: toPreviewUrl(response.outputPath),
+    outputPath: response.outputPath,
+    originalWidth: asset.width,
+    originalHeight: asset.height,
+    targetWidth: response.width,
+    targetHeight: response.height,
+    outputFormat: normalizedFormat,
+    outputSizeBytes: response.outputSizeBytes,
+    processingTimeMs: response.processingTimeMs,
+    mode: "native",
+    suggestedFileName,
   };
+}
+
+export async function requestImageExport(
+  result: ResizeResult,
+): Promise<ExportFeedback | null> {
+  if (!result.outputPath) {
+    throw new Error("No resized image is available to export.");
+  }
+
+  const extension = formatToExtension(
+    result.outputFormat,
+    result.suggestedFileName,
+  );
+
+  const destination = await selectExportDestination(
+    result.suggestedFileName,
+    extension,
+  );
+
+  if (!destination) {
+    return null;
+  }
+
+  const savedBytes = await invokeBackend<Record<string, unknown>, number>(
+    "export_resized_image",
+    {
+      sourcePath: result.outputPath,
+      destinationPath: destination,
+    },
+  );
+
+  const savedName = destination.split(/[/\\]/).pop() || result.suggestedFileName;
+
+  return {
+    mode: "native",
+    message: `Saved ${savedName} (${formatBytes(savedBytes)}).`,
+  };
+}
+
+export async function cleanupTempImage(path: string | null): Promise<void> {
+  if (!path || !isTauriRuntime()) return;
+  try {
+    await invokeBackend<{ path: string }, void>("cleanup_temp_image", { path });
+  } catch {
+    // Cleanup is best-effort and should never interrupt user workflow.
+  }
 }

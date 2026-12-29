@@ -175,7 +175,9 @@ export function BeforeAfterPreview({
                 />
               </div>
               <figcaption className="tabular-nums text-[11.5px] text-zinc-200">
-                Target (Mock) · {result.targetWidth} × {result.targetHeight} · ~
+                {result.mode === "mock" ? "Target (Mock)" : "Resized"} ·{" "}
+                {result.targetWidth} × {result.targetHeight} ·{" "}
+                {result.mode === "mock" ? "~" : ""}
                 {formatBytes(result.outputSizeBytes)}
               </figcaption>
             </figure>
@@ -197,7 +199,8 @@ export function BeforeAfterPreview({
               </span>
               <span className="text-zinc-700">·</span>
               <span>
-                Est. {formatBytes(result.outputSizeBytes)}{" "}
+                {result.mode === "mock" ? "Est. " : ""}
+                {formatBytes(result.outputSizeBytes)}{" "}
                 {deltaLabel && (
                   <span className="font-mono text-zinc-500">({deltaLabel})</span>
                 )}

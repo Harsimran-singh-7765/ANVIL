@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { cn } from "../../../lib/format";
+import { isTauriRuntime } from "../../../lib/tauri-bridge";
 import {
   DownloadIcon,
   PlusIcon,
@@ -9,6 +10,8 @@ import {
 
 interface DropZoneProps {
   onFileSelected: (file: File) => void;
+  onNativeBrowse: () => void;
+  isExternalDragging?: boolean;
   error: string | null;
 }
 
@@ -16,7 +19,7 @@ const STEPS = [
   {
     number: "1",
     label: "Upload image",
-    detail: "Local preview only",
+    detail: "PNG, JPG, WebP",
     icon: UploadIcon,
   },
   {
@@ -28,29 +31,45 @@ const STEPS = [
   {
     number: "3",
     label: "Compare & export",
-    detail: "Native Rust bridge",
+    detail: "Processed in Rust",
     icon: DownloadIcon,
   },
 ] as const;
 
-export function DropZone({ onFileSelected, error }: DropZoneProps) {
-  const [isDragging, setIsDragging] = useState(false);
+export function DropZone({
+  onFileSelected,
+  onNativeBrowse,
+  isExternalDragging = false,
+  error,
+}: DropZoneProps) {
+  const [isBrowserDragging, setIsBrowserDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isNative = isTauriRuntime();
+  const isDragging = isExternalDragging || isBrowserDragging;
+
+  function triggerBrowse() {
+    if (isNative) {
+      onNativeBrowse();
+    } else {
+      inputRef.current?.click();
+    }
+  }
 
   function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
-    if (!isDragging) setIsDragging(true);
+    if (!isNative && !isBrowserDragging) setIsBrowserDragging(true);
   }
 
   function handleDragLeave(event: React.DragEvent<HTMLDivElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setIsDragging(false);
+    if (!isNative && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsBrowserDragging(false);
     }
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
-    setIsDragging(false);
+    if (isNative) return; // Handled by Tauri's onDragDropEvent with real OS paths.
+    setIsBrowserDragging(false);
     const file = event.dataTransfer.files?.[0];
     if (file) {
       onFileSelected(file);
@@ -71,11 +90,11 @@ export function DropZone({ onFileSelected, error }: DropZoneProps) {
       <div
         role="button"
         tabIndex={0}
-        onClick={() => inputRef.current?.click()}
+        onClick={triggerBrowse}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            inputRef.current?.click();
+            triggerBrowse();
           }
         }}
         onDragOver={handleDragOver}
@@ -91,7 +110,7 @@ export function DropZone({ onFileSelected, error }: DropZoneProps) {
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp"
+          accept="image/png,image/jpeg,image/webp"
           className="hidden"
           onChange={handleInputChange}
         />
@@ -111,7 +130,7 @@ export function DropZone({ onFileSelected, error }: DropZoneProps) {
             {isDragging ? "Release to load" : "Drop an image"}
           </h2>
           <p className="mt-1.5 text-[13.5px] text-zinc-400">
-            PNG, JPEG, WebP, or AVIF — processed locally on device.
+            PNG, JPG, JPEG, or WebP — processed locally on device.
           </p>
         </div>
 

@@ -20,6 +20,7 @@ interface ResizeControlsProps {
   onToggleAspectRatio: () => void;
   onApplyPreset: (factor: number) => void;
   onFormatChange: (format: ImageFormat) => void;
+  onQualityChange: (quality: number) => void;
   onReset: () => void;
   onResize: () => void;
 }
@@ -48,11 +49,15 @@ export function ResizeControls({
   onToggleAspectRatio,
   onApplyPreset,
   onFormatChange,
+  onQualityChange,
   onReset,
   onResize,
 }: ResizeControlsProps) {
   const isProcessing = status === "processing";
   const scalePercent = Math.round((options.width / Math.max(1, asset.width)) * 100);
+  const showQuality =
+    options.outputFormat === "jpeg" ||
+    (options.outputFormat === "original" && asset.mimeType === "image/jpeg");
 
   return (
     <aside className="flex flex-col gap-3">
@@ -186,7 +191,7 @@ export function ResizeControls({
           </button>
         </div>
 
-        {/* Output format metadata (passed to future Rust command) */}
+        {/* Output format */}
         <div className="flex items-center justify-between gap-3 px-4 py-3.5">
           <label htmlFor="output-format" className="text-[12.5px] text-zinc-300">
             Output format
@@ -204,6 +209,29 @@ export function ResizeControls({
             ))}
           </select>
         </div>
+
+        {/* JPEG quality control */}
+        {showQuality && (
+          <div className="space-y-2 px-4 py-3.5">
+            <div className="flex items-center justify-between text-[12.5px]">
+              <label htmlFor="jpeg-quality" className="text-zinc-300">
+                JPEG quality
+              </label>
+              <span className="tabular-nums font-mono text-[11.5px] text-zinc-400">
+                {options.quality}%
+              </span>
+            </div>
+            <input
+              id="jpeg-quality"
+              type="range"
+              min={1}
+              max={100}
+              value={options.quality}
+              onChange={(event) => onQualityChange(Number(event.target.value))}
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.12] accent-white"
+            />
+          </div>
+        )}
       </div>
 
       {/* Actions */}
@@ -236,9 +264,9 @@ export function ResizeControls({
         </button>
       </div>
 
-      {/* Honest mock-layer notice */}
+      {/* Native processing status */}
       <p className="px-1 text-[11px] leading-relaxed text-zinc-500">
-        Mock processing mode is active. Dimensions and metadata are simulated until the Rust <code className="font-mono text-zinc-400">resize_image</code> command is connected.
+        Processed locally with Rust using Lanczos3 resampling. Your files never leave this device.
       </p>
     </aside>
   );
