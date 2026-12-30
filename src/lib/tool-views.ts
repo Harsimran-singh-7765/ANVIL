@@ -11,5 +11,8 @@ export const TOOL_VIEWS: Partial<
   "image-compressor": lazy(
     () => import("../features/image-compressor/ImageCompressorPage"),
   ),
+  "image-converter": lazy(
+    () => import("../features/image-converter/ImageConverterPage"),
+  ),
   "pdf-merge": lazy(() => import("../features/pdf-merge/PdfMergePage")),
 };
