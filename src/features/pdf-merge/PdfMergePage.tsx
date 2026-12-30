@@ -1,12 +1,15 @@
+import { useState } from "react";
 import {
   CheckIcon,
   CloseIcon,
   DownloadIcon,
+  EyeIcon,
   FileIcon,
   LayersIcon,
   PlusIcon,
   UploadIcon,
 } from "../../components/Icons";
+import { PdfPreview } from "../../components/PdfPreview";
 import { cn, formatBytes } from "../../lib/format";
 import { usePdfMerge } from "./hooks/usePdfMerge";
 
@@ -34,6 +37,10 @@ export default function PdfMergePage() {
   } = usePdfMerge();
 
   const isProcessing = status === "processing";
+  const [previewTarget, setPreviewTarget] = useState<{
+    path: string;
+    title: string;
+  } | null>(null);
 
   return (
     <div className="animate-fade-in mx-auto w-full max-w-4xl px-5 py-8 sm:px-8 sm:py-10">
@@ -206,6 +213,17 @@ export default function PdfMergePage() {
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
+                    onClick={() =>
+                      setPreviewTarget({ path: file.path, title: file.name })
+                    }
+                    title="Preview PDF"
+                    aria-label={`Preview ${file.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.06] bg-white/[0.025] text-zinc-400 transition-colors hover:border-white/[0.14] hover:text-zinc-100"
+                  >
+                    <EyeIcon className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => moveFile(index, -1)}
                     disabled={index === 0 || isProcessing}
                     title="Move up"
@@ -309,6 +327,22 @@ export default function PdfMergePage() {
               <span>{isExporting ? "Exporting…" : "Export PDF"}</span>
             </button>
 
+            {result && (
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewTarget({
+                    path: result.outputPath,
+                    title: result.suggestedFileName,
+                  })
+                }
+                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-[12.5px] font-medium text-zinc-300 transition-colors hover:border-white/[0.15] hover:bg-white/[0.06] hover:text-white"
+              >
+                <EyeIcon className="h-3.5 w-3.5" />
+                <span>Preview merged PDF</span>
+              </button>
+            )}
+
             {exportFeedback && (
               <div className="flex items-start gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-2.5 text-[12px] text-zinc-200">
                 <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -317,6 +351,14 @@ export default function PdfMergePage() {
             )}
           </aside>
         </div>
+      )}
+
+      {previewTarget && (
+        <PdfPreview
+          filePath={previewTarget.path}
+          title={previewTarget.title}
+          onClose={() => setPreviewTarget(null)}
+        />
       )}
     </div>
   );
