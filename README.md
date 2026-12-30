@@ -1,79 +1,77 @@
 # ANVIL
 
-Offline-first desktop utility suite built with **Tauri 2**, **React**, **TypeScript**, **Vite**, and **Tailwind CSS v4**.
+Lightweight, offline-first desktop utility suite built with **Tauri 2**, **Rust**, **React**, **TypeScript**, **Vite**, and **Tailwind CSS v4**.
 
-All tools are designed to run locally through native Rust commands with zero external APIs, no accounts, and no file uploads.
+Everything runs locally on your machine with zero cloud uploads, no accounts, no ads, and no analytics.
 
-## Current Status
+## Features (v0.1.0)
 
+### Image Studio
+- **Image Resizer** — Resize PNG, JPG, JPEG, and WebP locally using Rust (`Lanczos3`) with aspect-ratio lock, scale presets (`25%`–`200%`), output format selection, JPEG quality slider, Split / Side-by-side Before & After preview, and native Save export.
+- **Image Compressor** — Compress images locally to JPEG with quality control (`1%`–`100%`), quick presets, exact size savings, Before & After preview, and native export.
+- **Format Converter** — Convert locally between PNG, JPEG, and WebP with optional JPEG quality control and size delta preview.
+
+### PDF Studio
+- **Merge PDF** — Combine multiple PDF files locally using `lopdf` with native multi-file selection, drag-and-drop, ordering controls (`↑` / `↓`), page count & size summary, and built-in export.
+- **Built-in PDF Viewer** — Zero-dependency preview modal (`PdfPreview`) powered by the desktop WebView's native PDF renderer, shared across PDF Studio tools.
+
+### Workspace
 - Minimal dark monochrome glassy desktop shell
 - Responsive sidebar with **Image Studio**, **PDF Studio**, and **Documents** categories
-- Global searchable tool launcher (`Ctrl+K` / `Cmd+K`) with keyboard navigation
-- Home dashboard with category filters and command contract overview
-- **Image Resizer** UI:
-  - Drag-and-drop / file picker upload zone
-  - Local image preview and natural dimension inspection
-  - Width and height controls with scale presets (`25%`–`200%`)
-  - Maintain aspect ratio toggle
-  - Output format metadata selector
-  - Before / After comparison (`Split` slider and `Side by side` modes)
-  - Isolated mock processing and export service (no JS image processing)
+- Keyboard-navigable searchable tool launcher (`Ctrl K` on Windows/Linux, `⌘K` on macOS)
+- `Esc` navigation back to Workspace (or closes active modals/drawers)
 
 ## Project Structure
 
 ```text
 src/
-├── components/              # Reusable shell and UI components
-│   ├── CommandLauncher.tsx  # Searchable Ctrl/Cmd+K tool launcher
-│   ├── HomeDashboard.tsx    # Workspace overview & tool list
-│   ├── Icons.tsx            # Inline SVG icons (zero icon library dep)
-│   ├── Sidebar.tsx          # Glassy navigation sidebar & branding
-│   ├── ToolPlaceholder.tsx  # Pre-wired view for planned tools
-│   └── TopBar.tsx           # Breadcrumbs, mobile drawer & quick launch
+├── components/              # Shared shell & UI (Sidebar, TopBar, CommandLauncher, PdfPreview, Icons)
 ├── features/
-│   └── image-resizer/       # Image Resizer feature module
-│       ├── components/      # DropZone, ResizeControls, BeforeAfterPreview
-│       ├── hooks/           # useImageResizer state hook
-│       ├── services/        # Isolated mock/native Tauri IPC boundary
-│       ├── ImageResizerPage.tsx
-│       └── index.ts
+│   ├── image-resizer/       # Image Resizer (UI, hook, fileService, resizer service)
+│   ├── image-compressor/    # Image Compressor (UI, hook, service)
+│   ├── image-converter/     # Format Converter (UI, hook, service)
+│   └── pdf-merge/           # Merge PDF (UI, hook, service)
 ├── hooks/                   # Shared hooks (navigation, command palette)
-├── lib/                     # Tool registry, lazy view map, Tauri bridge, utils
+├── lib/                     # Tool registry, lazy view map, typed Tauri IPC bridge, helpers
 └── types/                   # Explicit TypeScript contracts
+
+src-tauri/
+├── capabilities/            # Tauri 2 permissions (dialog:default, core, opener)
+├── src/lib.rs               # Rust commands (inspect_image, resize_image, compress_image,
+│                            # convert_image, merge_pdfs, export_resized_image, cleanup_temp_image)
+├── Cargo.toml               # Rust deps (tauri protocol-asset, image, lopdf, tauri-plugin-dialog)
+└── tauri.conf.json          # Window & asset protocol configuration
 ```
 
 ## Getting Started
 
 ```powershell
-# Install dependencies
+# Install frontend dependencies
 pnpm install
 
-# Run the desktop app (Tauri + Vite)
+# Run the desktop app in development mode
 pnpm tauri dev
 
-# Run frontend-only preview in a browser
+# Frontend-only browser preview (no native Rust commands)
 pnpm dev
 
 # Typecheck and build the frontend
 pnpm build
+
+# Build optimized release executable & Windows installers
+pnpm tauri build
 ```
 
 ## Adding a New Tool
 
-ANVIL keeps new tool registration minimal and code-split:
-
-1. Add a `ToolDefinition` entry in `src/lib/tool-registry.ts` with its category, keywords, and future Rust `backendCommand`.
-2. Create a feature folder at `src/features/<tool-id>/` and call native Rust handlers through `invokeBackend` in `src/lib/tauri-bridge.ts`.
-3. Register a `React.lazy` import in `src/lib/tool-views.ts` so the initial bundle stays small.
-
-## Connecting the Rust Backend
-
-Image Resizer calls are isolated inside `src/features/image-resizer/services/imageResizerService.ts`.
-
-Once the corresponding `#[tauri::command]` handlers (`resize_image` and `export_resized_image`) are implemented in `src-tauri`, set `USE_NATIVE_BACKEND = true` to switch from mock preview metadata to native processing.
+1. Add a `#[tauri::command]` handler in `src-tauri/src/lib.rs` and register it in `tauri::generate_handler![...]`.
+2. Add matching TypeScript types in `src/types/`.
+3. Create `src/features/<tool-id>/` with its service (using `invokeBackend` from `src/lib/tauri-bridge.ts`), hook, and page UI.
+4. Add a `React.lazy` entry in `src/lib/tool-views.ts`.
+5. Set `status: "ready"` in `src/lib/tool-registry.ts`.
 
 ## Design Principles
 
-- Offline-first and local-only (zero uploads, zero network requests)
-- No JavaScript image resizing or encoding
-- Minimal bundle footprint (no extra runtime UI/icon/animation dependencies)
+- **Offline-first & local-only:** Zero uploads, zero external APIs, zero accounts.
+- **Native processing:** All image and PDF processing runs in Rust; zero JS image resizing or PDF libraries.
+- **Minimal footprint:** Code-split lazy views, inline SVG icons, system fonts, and release profile optimizations (`lto`, `opt-level = 3`, `strip`).
