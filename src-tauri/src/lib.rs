@@ -55,7 +55,14 @@ struct MergePdfResult {
     processing_time_ms: u64,
 }
 
-
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ConvertResult {
+    output_path: String,
+    output_size_bytes: u64,
+    processing_time_ms: u64,
+    format: String,
+}
 
 //----------------------
 fn normalized_extension(path: &Path) -> Option<String> {
@@ -525,6 +532,85 @@ async fn merge_pdfs(
 
 
 
+#[tauri::command]
+async fn convert_image(
+    input_path: String,
+    target_format: String,              // "png" | "jpeg" | "webp"
+    quality: Option<u8>,                // sirf JPEG ke liye
+    previous_temp_path: Option<String>,
+) -> Result<ConvertResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let started_at = Instant::now();
+        let src = Path::new(&input_path);
+        if !src.is_file() {
+            return Err("Source image not found.".to_string());
+        }
+
+        
+        let (format_key, format) = resolve_target_format(src, Some(&target_format))?;
+        let ext = if format_key == "jpeg" { "jpg" } else { format_key };
+
+       
+        let img = image::open(src)
+            .map_err(|e| format!("Failed to open image: {}", e))?;
+
+        let dir = temp_output_dir()?;
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let output_path = dir.join(format!("converted-{}.{}", stamp, ext));
+
+       match format {
+    
+    ImageFormat::Jpeg => {
+       
+        let file = File::create(&output_path)
+            .map_err(|e| format!("Failed to create output file: {}", e))?;
+
+       
+        let mut writer = BufWriter::new(file);
+
+        let q = quality.unwrap_or(85).clamp(1, 100);
+        let mut encoder = JpegEncoder::new_with_quality(&mut writer, q);
+
+        let rgb = img.to_rgb8();
+
+       
+        encoder
+            .encode_image(&rgb)
+            .map_err(|e| format!("Failed to encode JPEG: {}", e))?;
+    }
+
+  
+    ImageFormat::Png | ImageFormat::WebP => {
+        img.save_with_format(&output_path, format)
+            .map_err(|e| format!("Failed to save image: {}", e))?;
+    }
+
+
+    _ => return Err("Unsupported format.".to_string()),
+}     
+  if let Some(prev) = previous_temp_path {
+    remove_if_inside_temp(&prev);
+}
+
+        let output_size_bytes = fs::metadata(&output_path)
+            .map_err(|e| format!("Failed to read output file size: {}", e))?
+            .len();
+
+        let processing_time_ms = started_at.elapsed().as_millis() as u64;
+
+        Ok(ConvertResult {
+            output_path: output_path.to_string_lossy().into_owned(),
+            output_size_bytes,
+            processing_time_ms,
+            format: format_key.to_string(),
+        })
+    })
+    .await
+    .map_err(|e| format!("Convert task failed: {}", e))?
+}
 
 
 
@@ -543,6 +629,7 @@ pub fn run() {
             cleanup_temp_image,
             compress_image,
             merge_pdfs,
+            convert_image,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
